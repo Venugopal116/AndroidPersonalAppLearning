@@ -9,6 +9,8 @@ https://129-225-75-12.nip.io
 
 be52feffb4bc33ed1fb58ccf7ba7a47ad80a4f8f51886da9f5c98e716b5b07f7
 
+install id : 2315d466-2437-4de7-b6fe-9fc94235575e
+
 ## Status: live learning foundation, permission center build verified
 
 Source and corresponding tests exist for account registration/login, ten-minute access tokens, rotating non-expiring refresh sessions, device registration, device-scoped metadata synchronization, installation-bound one-time pairing, device revocation and account deletion. The Android app includes endpoint setup, authentication and device management screens with Material 3 light/dark themes. Native session storage uses Android Keystore AES-GCM.
