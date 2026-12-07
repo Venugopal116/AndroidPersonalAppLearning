@@ -20,7 +20,7 @@ New debug APKs use `dev.personal.learning.preview` and the label Personal Device
 
 ## Required Verification
 
-The source is not device-certified. Run the manual Foundation checks workflow with `android-only`: Android unit tests, lint and debug APK assembly are required. Pure tests cover invalid fixes, freshness/ordering, bounded/deduplicated retention and background pause. The neighboring Keystore instrumentation suite includes ciphertext persistence/tamper/clear checks using an isolated random location device ID; instrumentation has not run on hosted CI and the suite also clears test session data, so use a disposable Preview installation.
+GitHub [Foundation checks run 6](https://github.com/Venugopal116/AndroidPersonalAppLearning/actions/runs/47804376009) at `93eb1ca` passed Android Kotlin compilation, unit tests, lint and debug APK assembly on 2026-12-07 and published `debug-apk`. The source is not device-certified. Pure tests cover invalid fixes, freshness/ordering, bounded/deduplicated retention and background pause. The neighboring Keystore instrumentation suite includes ciphertext persistence/tamper/clear checks using an isolated random location device ID; instrumentation has not run on hosted CI and the suite also clears test session data, so use a disposable Preview installation. Future cloud rebuilds can use the manual `android-only` workflow scope.
 
 On Vivo V27 and an API 33+ test device/emulator, record build commit/API/OEM and verify:
 
