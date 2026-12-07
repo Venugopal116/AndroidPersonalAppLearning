@@ -6,12 +6,12 @@ on:
         description: Checks to run
         type: choice
         default: foundation
-        options: [foundation, recovery-checks]
+        options: [foundation, android-only, recovery-checks]
 permissions:
   contents: read
 jobs:
   backend:
-    if: ${{ github.event.inputs.scope != 'recovery-checks' }}
+    if: ${{ github.event.inputs.scope != 'recovery-checks' && github.event.inputs.scope != 'android-only' }}
     runs-on: ubuntu-latest
     services:
       postgres:

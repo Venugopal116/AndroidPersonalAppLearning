@@ -21,6 +21,8 @@ Do not publish vulnerabilities, credentials, private device metadata or database
 
 Source presence does not mean these controls have passed runtime or penetration tests. Consult the testing ledger.
 
+Android 0.3.0 location source adds explicit foreground-only collection consent, no auto-resume after lifecycle pause, and bounded device-scoped AES-GCM local history. No location is uploaded; there is no background-location/foreground-service permission. Retention runs on local read/write, not in the background, and server account deletion does not automatically erase local encrypted history. Clear history explicitly before account deletion if required. Debug builds are separate Preview installations; protect release signing continuity separately. Native encryption and physical/OEM behavior remain device-test gates; see [docs/LOCATION.md](docs/LOCATION.md).
+
 ## Threat Boundaries and Gaps
 
 Trust the configured server, its administrator, system TLS roots and device OS. Rooted/compromised phones, a compromised account or server, malicious keyboards and physical access to unlocked devices are not neutralized by Keystore encryption. Installation UUIDs and metadata are not hardware-attested. A signed-in owner can enroll a new installation; device revocation does not revoke the owner's account access.

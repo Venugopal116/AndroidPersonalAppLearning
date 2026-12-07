@@ -11,11 +11,18 @@ android {
         applicationId = "dev.personal.learning"
         minSdk = 33
         targetSdk = 35
-        versionCode = 2
-        versionName = "0.2.0"
+        versionCode = 3
+        versionName = "0.3.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     buildFeatures { compose = true }
+    buildTypes {
+        getByName("debug") {
+            applicationIdSuffix = ".preview"
+            resValue("string", "app_name", "Personal Device Lab Preview")
+        }
+        getByName("release") { resValue("string", "app_name", "Personal Device Lab") }
+    }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17

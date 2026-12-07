@@ -21,6 +21,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.personal.app.data.ServerConnector
 import dev.personal.app.data.userMessage
 import dev.personal.app.device.DeviceMetadata
+import dev.personal.app.location.LocationScreen
 import dev.personal.app.permissions.PermissionCenter
 import dev.personal.contracts.*
 import kotlinx.coroutines.CancellationException
@@ -77,8 +78,14 @@ import java.util.Date
 @Composable fun FoundationScreen(model: FoundationViewModel, metadata: DeviceMetadata, endpoint: String, onChangeServer: () -> Unit) {
     val state by model.state.collectAsStateWithLifecycle()
     var showPermissions by rememberSaveable { mutableStateOf(false) }
+    var showLocation by rememberSaveable { mutableStateOf(false) }
     if (showPermissions) {
         PermissionCenter(onBack = { showPermissions = false })
+        return
+    }
+    val enrolled = state.devices.firstOrNull { it.installationId == metadata.installationId && it.revokedAt == null }
+    if (showLocation && state.signedIn && enrolled != null) {
+        LocationScreen(enrolled.id, onBack = { showLocation = false }, onPermissions = { showLocation = false; showPermissions = true })
         return
     }
     var confirmRevoke by remember { mutableStateOf<Device?>(null) }
@@ -87,6 +94,7 @@ import java.util.Date
         TopAppBar(title = { Text("Personal Device Lab", style = MaterialTheme.typography.titleLarge) }, actions = {
             IconButton(onClick = { showPermissions = true }) { Icon(Icons.Default.Security, "Permissions") }
             if (state.signedIn) {
+                IconButton(onClick = { showLocation = true }, enabled = enrolled != null && !state.busy) { Icon(Icons.Default.MyLocation, "Location capture") }
                 IconButton(onClick = model::refresh, enabled = !state.busy) { Icon(Icons.Default.Refresh, "Refresh devices") }
                 IconButton(onClick = model::logout, enabled = !state.busy) { Icon(Icons.Default.ExitToApp, "Sign out") }
             } else IconButton(onClick = onChangeServer) { Icon(Icons.Default.Settings, "Change server") }
