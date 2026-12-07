@@ -109,6 +109,24 @@ Do not assume free-tier resources are backed up, always available or permanently
 
 When authorized-media transfers are implemented: create a private bucket in the eligible region; define a narrowly scoped dynamic group/instance principal; enforce quotas, file validation, multipart cleanup and deletion; review current storage/request/egress costs. Nothing in this milestone creates a bucket or grants access to it.
 
+## Owner-Approved Account Password Recovery
+
+Use this only after the owner approves invalidating the original account's saved sessions, including preview sessions. It is not a public Forgot password endpoint or a master-password bypass. `scripts/recover-account.py` resolves the original account from its enrolled installation UUID, changes only its password hash, deletes that account's sessions and pending pairing codes, and appends a reset audit event in one PostgreSQL transaction. Device records, other accounts, database/proxy containers and Telethon are not modified. The backend alone is briefly stopped to prevent concurrent login/refresh from escaping invalidation, then restarted even when the SQL transaction fails.
+
+The helper uses existing Python 3 standard-library modules and Docker/psql; no packages, Python-environment changes or image rebuild are required. Password entry is hidden through a local terminal; unsafe getpass echo fallback is rejected. Choose 12-128 printable ASCII characters for the recovery passphrase, including spaces if desired. Passwords are not accepted in command arguments, chat or environment variables. Only the salted PBKDF2-HMAC-SHA256 hash is sent to PostgreSQL over process stdin; commands and database error details are not echoed. Noninteractive sudo must already be authorized on the VM; otherwise stop and let the owner handle the privilege requirement directly.
+
+Select the manual Foundation checks workflow's `recovery-checks` scope. This runs synthetic unit tests and transaction/rollback/account-scoping tests against its own disposable PostgreSQL service and publishes the `account-recovery` helper artifact. It skips application/image builds; never set the disposable test environment variables or run the integration suite against the live VM.
+
+After the recovery check succeeds, download the helper from the exact tested commit or its artifact. Verify its published SHA256 before running it on the VM. On the owner-controlled VM, invoke:
+
+```bash
+python3 -B "$HOME/personal-device-lab/recover-account.py" --installation-id YOUR_ORIGINAL_INSTALLATION_UUID
+```
+
+Type `RESET` at the confirmation prompt, then enter and confirm the new password privately. No password/hash is printed. Do not share the terminal, use shell tracing or paste credential output in chat. Check `/ready` and Telethon operation after the helper reports success. Sign out of the accidentally created different account on the phone, then sign in with the original email and the new password. Existing devices should appear; no registration invitation or pairing code is needed.
+
+If the helper fails, do not repeatedly retry: check backend health first. A restart/transport failure may occur after the database committed, so inspect the non-secret result and try the chosen password after readiness is restored. Do not delete/reassign devices, clear app data or restore an old database snapshot to work around login. Owner execution and successful app sign-in must be confirmed separately from automated test results.
+
 ## Persistent Login Update (2026-12-07)
 
 This is a backend policy update, not a new Android permission or a stored password. New refresh sessions have no time-based expiry; ten-minute access tokens still renew through the existing encrypted Android session store. Logout, device revocation and account deletion invalidate sessions. Uninstall, app-data clearing, Keystore invalidation or loss of the server database can require sign-in again. Uninstall alone does not remove the server session. Expired seven-day legacy sessions require one new sign-in; still-valid legacy refresh tokens receive the new policy when refreshed after deployment. A copied unrevoked refresh token has no time-based cutoff, so revoke lost/abandoned devices promptly.

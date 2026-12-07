@@ -1,9 +1,17 @@
 name: Foundation checks
-on: [workflow_dispatch]
+on:
+  workflow_dispatch:
+    inputs:
+      scope:
+        description: Checks to run
+        type: choice
+        default: foundation
+        options: [foundation, recovery-checks]
 permissions:
   contents: read
 jobs:
   backend:
+    if: ${{ github.event.inputs.scope != 'recovery-checks' }}
     runs-on: ubuntu-latest
     services:
       postgres:
@@ -49,6 +57,7 @@ jobs:
           path: backend-deployment.tar.gz
           retention-days: 3
   android:
+    if: ${{ github.event.inputs.scope != 'recovery-checks' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -67,4 +76,29 @@ jobs:
         with:
           name: debug-apk
           path: app/build/outputs/apk/debug/*.apk
+          retention-days: 3
+  recovery-checks:
+    if: ${{ github.event.inputs.scope == 'recovery-checks' }}
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: personal_test
+          POSTGRES_USER: personal_test
+          POSTGRES_PASSWORD: ci-disposable-only
+        options: >-
+          --health-cmd "pg_isready -U personal_test -d personal_test"
+          --health-interval 10s --health-timeout 5s --health-retries 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test private owner recovery against disposable PostgreSQL
+        run: python3 -B -m unittest discover -s tests -p test_account_recovery.py -v
+        env:
+          RECOVERY_TEST_DISPOSABLE: ci-disposable-only
+          RECOVERY_TEST_CONTAINER: ${{ job.services.postgres.id }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: account-recovery
+          path: scripts/recover-account.py
           retention-days: 3
