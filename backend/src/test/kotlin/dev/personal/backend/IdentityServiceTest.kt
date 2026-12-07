@@ -30,13 +30,33 @@ class IdentityServiceTest {
         fails(401) { principal(second) }
         fails(401) { service.refresh(second.refreshToken) }
     }
-    @Test fun expiredTokensCannotAuthenticate() {
+    @Test fun accessTokensExpireButRefreshSurvivesDecades() {
         val tokens = service.register(credentials)
         time += 600_001
         fails(401) { principal(tokens) }
-        assertNotNull(principal(service.refresh(tokens.refreshToken)))
+        val renewed = service.refresh(tokens.refreshToken)
+        assertNotNull(principal(renewed))
+        time += 1_576_800_000_000L
+        fails(401) { principal(renewed) }
+        assertNotNull(principal(service.refresh(renewed.refreshToken)))
+        fails(401) { service.refresh(renewed.refreshToken) }
+    }
+    @Test fun legacyExpiredRefreshIsNotRestored() {
+        val tokens = service.register(credentials)
+        database.transaction {
+            execute("UPDATE sessions SET refresh_expires_at = ? WHERE refresh_hash = ?", time + 604_800_000, Security.hash(tokens.refreshToken))
+        }
         time += 604_800_001
         fails(401) { service.refresh(tokens.refreshToken) }
+    }
+    @Test fun persistentDeviceSessionStillCanBeRevokedAfterDecades() {
+        val tokens = service.register(credentials)
+        val device = service.registerDevice(principal(tokens), phone())
+        time += 1_576_800_000_000L
+        val renewed = service.refresh(tokens.refreshToken)
+        service.revoke(principal(renewed), device.id)
+        fails(401) { principal(renewed) }
+        fails(401) { service.refresh(renewed.refreshToken) }
     }
     @Test fun ownershipRevocationAndDeviceScopedHeartbeat() {
         val tokens = service.register(credentials)
@@ -88,6 +108,7 @@ class IdentityServiceTest {
             val hashes = rows("SELECT access_hash, refresh_hash FROM sessions") { it.getString(1) to it.getString(2) }.single()
             assertEquals(Security.hash(tokens.accessToken), hashes.first)
             assertEquals(Security.hash(tokens.refreshToken), hashes.second)
+            assertEquals(Long.MAX_VALUE, rows("SELECT refresh_expires_at FROM sessions") { it.getLong(1) }.single())
             val password = rows("SELECT password_hash FROM users") { it.getString(1) }.single()
             assertNotEquals(credentials.password, password)
             assertTrue(Security.verify(credentials.password, password))

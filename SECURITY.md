@@ -10,7 +10,7 @@ Do not publish vulnerabilities, credentials, private device metadata or database
 
 - Explicit local device enrollment and ownership checks on every protected API.
 - Device-bound heartbeat authorization and immediate database-backed session revocation.
-- Expiring random bearer tokens stored hashed; atomic refresh rotation.
+- Ten-minute access tokens and non-expiring random refresh tokens stored hashed; atomic refresh rotation with logout/device revocation retained.
 - Installation/account-bound, single-use, short-lived pairing codes.
 - Salted PBKDF2-HMAC-SHA256 passwords and invitation-gated account creation.
 - Bounded JSON bodies, rate limits, SQL parameters and generic internal errors.
@@ -26,6 +26,8 @@ Source presence does not mean these controls have passed runtime or penetration 
 Trust the configured server, its administrator, system TLS roots and device OS. Rooted/compromised phones, a compromised account or server, malicious keyboards and physical access to unlocked devices are not neutralized by Keystore encryption. Installation UUIDs and metadata are not hardware-attested. A signed-in owner can enroll a new installation; device revocation does not revoke the owner's account access.
 
 Tokens are bearer credentials. No hardware proof-of-possession, MFA/passkey, verified-email recovery, refresh-family compromise detection, device attestation, per-operation reauthentication or public-service abuse defense is supplied. Rate limits are single-process/in-memory and shared behind the proxy. The service is intended for a few personal devices, not public multi-tenancy.
+
+At the owner's request, the 2026-12-07 source policy gives newly issued refresh sessions no time-based expiry, represented by `Long.MAX_VALUE` in the existing BIGINT expiry column. A stolen unrevoked refresh token can remain usable indefinitely; rotation does not provide refresh-family compromise detection. Use device revocation promptly if a phone is lost. Sign-out and account deletion still remove sessions. Uninstall/app-data clearing removes the local token but does not delete its server row; revoke abandoned devices from another signed-in installation. The existing 20-session account limit still applies. Expired legacy sessions are not restored, and the policy requires backend deployment before affecting live sessions.
 
 Audit records cover successful identity/device actions, not a complete forensic trail. Database/VM/object-storage encryption and operational secret injection require OCI/operator configuration; server fields are not application-layer end-to-end encrypted. Do not log request/response bodies or authorization headers. Environment secrets are readable by privileged operators.
 

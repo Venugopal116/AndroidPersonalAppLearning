@@ -108,3 +108,81 @@ Do not assume free-tier resources are backed up, always available or permanently
 ## Object Storage Later
 
 When authorized-media transfers are implemented: create a private bucket in the eligible region; define a narrowly scoped dynamic group/instance principal; enforce quotas, file validation, multipart cleanup and deletion; review current storage/request/egress costs. Nothing in this milestone creates a bucket or grants access to it.
+
+## Persistent Login Update (2026-12-07)
+
+This is a backend policy update, not a new Android permission or a stored password. New refresh sessions have no time-based expiry; ten-minute access tokens still renew through the existing encrypted Android session store. Logout, device revocation and account deletion invalidate sessions. Uninstall, app-data clearing, Keystore invalidation or loss of the server database can require sign-in again. Uninstall alone does not remove the server session. Expired seven-day legacy sessions require one new sign-in; still-valid legacy refresh tokens receive the new policy when refreshed after deployment. A copied unrevoked refresh token has no time-based cutoff, so revoke lost/abandoned devices promptly.
+
+### Read the Registration Invitation Privately
+
+Use the owner's existing Oracle Cloud Shell SSH key; do not upload it to GitHub or paste its contents into chat. In Cloud Shell:
+
+```bash
+ssh -o IdentitiesOnly=yes -i "$HOME/ssh-key-2026-09-26_private.key" ubuntu@129.225.75.12
+```
+
+Then, on the Ubuntu VM, read only the invitation line from the existing private environment file:
+
+```bash
+grep '^REGISTRATION_CODE=' "$HOME/personal-device-lab/staging-6fac19c/deploy/.env"
+```
+
+If file ownership requires elevated read access, the owner may run that same `grep` with `sudo` on the VM, never on the restricted local PC. Enter only the value after `REGISTRATION_CODE=` into the app's Registration invitation field; surrounding quotes, if present, belong to the environment file and are not part of the invitation. Never share the value, a screenshot of it or the rest of `.env`. This is not an Oracle account password or SSH key. Use the invitation once to create the account, then use Sign in with the same email/password on every other device.
+
+A new account does not inherit the old account's devices or metadata. An installation already enrolled under the old account cannot be transferred by signing into a different account. Use a fresh test installation for a new account, or recover the old account if you need its existing devices. Do not wipe a valued installation or delete the old account just to bypass ownership checks.
+
+### Build and Stage the Backend Only
+
+Run the manual GitHub Foundation checks workflow. Require the backend tests, disposable PostgreSQL integration and versioned image/archive steps to pass. Download the `backend-deployment` artifact within its three-day retention, extract `backend-deployment.tar.gz`, and upload that archive into the owner's Cloud Shell using its normal upload interface. No SSH, invitation or signing secret is needed by GitHub. The archive contains a non-secret `backend-image.env` with `BACKEND_IMAGE=personal-device-backend:build-<tested commit>`; keep this exact tag for deployment and rollback review.
+
+In Cloud Shell, transfer only the archive to the existing VM:
+
+```bash
+scp -o IdentitiesOnly=yes -i "$HOME/ssh-key-2026-09-26_private.key" \
+	backend-deployment.tar.gz ubuntu@129.225.75.12:~/personal-device-lab/backend-session-update.tar.gz
+```
+
+Reconnect to the VM with the SSH command above. Check current free memory/disk, existing container health and Telethon operation before continuing; stop if headroom or workload health is poor. Keep the accepted unsupported-host learning risk visible. Do not build on the VM, install packages, alter the Telethon environment, expose private ports or restart the whole Compose stack.
+
+On the VM, stage the reviewed archive separately and load its uniquely tagged image. Loading it retains the old image for rollback:
+
+```bash
+mkdir -p "$HOME/personal-device-lab/session-update-20261207"
+tar -xzf "$HOME/personal-device-lab/backend-session-update.tar.gz" \
+	-C "$HOME/personal-device-lab/session-update-20261207"
+sudo docker load --input "$HOME/personal-device-lab/session-update-20261207/backend/build/jib-image.tar"
+```
+
+### Replace Only the Backend Container
+
+Keep the existing deployment directory, private secrets, database/Caddy volumes and micro limits; do not copy `.env.example` or replacement Compose files over them. The commands below run on the VM and change only `BACKEND_IMAGE` in the existing private environment file. A timestamped private backup preserves its previous image setting:
+
+```bash
+cd "$HOME/personal-device-lab/staging-6fac19c"
+image="$(sed -n 's/^BACKEND_IMAGE=//p' "$HOME/personal-device-lab/session-update-20261207/backend-image.env")"
+printf '%s\n' "$image" | grep -Eq '^personal-device-backend:build-[0-9a-f]{40}$' || exit 1
+sudo docker image inspect "$image" --format '{{.Os}}/{{.Architecture}} user={{.Config.User}}'
+backup="deploy/.env.before-session-update.$(date -u +%Y%m%dT%H%M%SZ)"
+grep -q '^BACKEND_IMAGE=' deploy/.env || exit 1
+cp -p deploy/.env "$backup"
+sed -i "s|^BACKEND_IMAGE=.*|BACKEND_IMAGE=$image|" deploy/.env
+chmod 600 deploy/.env
+lab_compose() {
+	sudo docker compose --project-name personal-device-lab --env-file deploy/.env \
+		-f deploy/compose.yml -f deploy/compose.micro.yml "$@"
+}
+lab_compose config --quiet
+lab_compose up -d --no-deps --force-recreate backend
+lab_compose ps
+```
+
+Require image inspection to report `linux/amd64 user=10001:10001`. The backend is briefly unavailable while replaced; database, proxy and Telethon are not intentionally restarted, though shared-host CPU/memory/I/O still need monitoring. Recheck `/ready` over trusted HTTPS without certificate bypasses, container memory/restart/OOM status and Telethon operation. Do not use `down`, volume-removal flags or a full-stack restart.
+
+Sign in once if the old session has expired, otherwise let the app refresh normally. After a new login/refresh, the owner can check only the non-secret count of persistent sessions on the VM:
+
+```bash
+lab_compose exec -T database psql -U personal -d personal -c \
+	'SELECT COUNT(*) AS persistent_sessions FROM sessions WHERE refresh_expires_at = 9223372036854775807;'
+```
+
+This count does not prove device behavior, ownership/revocation acceptance or indefinite availability. Do not run the synthetic-clock integration suite against this live database. If deployment fails, restore the timestamped private `.env` backup identified by `$backup`, run the same backend-only replacement command, and recheck readiness/workload health; no schema migration or database restore is required. The old backend can still read the persistent-session BIGINT values, so image rollback alone is not a way to shorten or revoke already-issued sessions.

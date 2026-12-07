@@ -36,6 +36,18 @@ jobs:
           name: backend-distribution
           path: backend/build/install/backend
           retention-days: 3
+      - name: Build versioned backend image
+        run: bash gradlew -PbackendOnly :backend:jibBuildTar "-Djib.to.image=personal-device-backend:build-${GITHUB_SHA}" --no-daemon
+      - name: Create backend deployment archive
+        run: |
+          set -eu
+          printf 'BACKEND_IMAGE=personal-device-backend:build-%s\n' "$GITHUB_SHA" > backend-image.env
+          tar -czf backend-deployment.tar.gz backend/build/jib-image.tar backend-image.env deploy/compose.yml deploy/compose.micro.yml deploy/Caddyfile deploy/.env.example deploy/preflight.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: backend-deployment
+          path: backend-deployment.tar.gz
+          retention-days: 3
   android:
     runs-on: ubuntu-latest
     steps:

@@ -148,11 +148,11 @@ class IdentityService(
     private fun Connection.issue(userId: String, deviceId: String?): Tokens {
         execute("DELETE FROM sessions WHERE refresh_expires_at <= ?", now())
         val count = rows("SELECT COUNT(*) FROM sessions WHERE user_id = ?", userId) { it.getInt(1) }.single()
-        if (count >= 20) reject(429, "session_limit", "Too many active sessions. Sign out an existing session or wait for expiry.")
+        if (count >= 20) reject(429, "session_limit", "Too many active sessions. Sign out an existing session or revoke an unused device.")
         val access = Security.token()
         val refresh = Security.token()
         val expiry = now() + 600_000
-        execute("INSERT INTO sessions VALUES (?, ?, ?, ?, ?, ?, ?)", id(), userId, deviceId, Security.hash(access), Security.hash(refresh), expiry, now() + 604_800_000)
+        execute("INSERT INTO sessions VALUES (?, ?, ?, ?, ?, ?, ?)", id(), userId, deviceId, Security.hash(access), Security.hash(refresh), expiry, Long.MAX_VALUE)
         return Tokens(access, refresh, expiry)
     }
     private fun Connection.audit(userId: String, event: String) {
